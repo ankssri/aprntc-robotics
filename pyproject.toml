@@ -1,0 +1,58 @@
+[project]
+name = "aprntc-robotics"
+version = "0.0.1"
+description = "RobotOps — safe-promotion + continual-evaluation ops layer for robot policies (observe → label → distill → evaluate → promote). Codename Shadow."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "aprntc" }]
+keywords = ["robotics", "ros2", "lerobot", "policy-evaluation", "champion-challenger", "shadow-mode", "self-improving", "mlops"]
+
+# Core stays DEPENDENCY-LIGHT on purpose (stdlib only): the episode schema, tap core,
+# fusion, promotion gate, lineage, shadow logic, and orchestrator are all unit-testable
+# with NO heavy dep installed. Vendor libs live in optional extras and are imported ONLY
+# inside their adapter module (invariant 8 / ADR 0008).
+dependencies = []
+
+[project.optional-dependencies]
+# Simulation adapters (SimEnv seam). MuJoCo first; benchmark tasks via LeRobot.
+sim = ["mujoco>=3.1", "gymnasium>=0.29"]
+# Policy / training / eval / HIL / reward-model reuse.
+lerobot = ["lerobot>=0.6"]
+# ROS 2 tap collector runs in a ROS 2 (Jazzy) environment; rclpy comes from the ROS distro,
+# not pip — this extra pulls only the message/log helpers we add on top.
+ros = ["mcap>=1.1"]
+# Episode viz.
+viz = ["rerun-sdk>=0.20"]
+# Control-plane API + serves the built web UI.
+web = ["fastapi>=0.110", "uvicorn[standard]>=0.27"]
+# Persistent store at scale (SQLite is the default/dev store).
+postgres = ["psycopg[binary]>=3.1"]
+# Orchestration (from M3).
+orchestrate = ["prefect>=3.0"]
+# Everything runtime (excludes dev/test tooling).
+all = ["aprntc-robotics[sim,lerobot,ros,viz,web,postgres,orchestrate]"]
+# Dev/test only. CI runs `pytest -m "not hw and not live"` (synthetic + sim; no hardware).
+dev = [
+  "pytest>=8.0",
+  "mujoco>=3.1",     # sim-marked tests
+  "gymnasium>=0.29",
+  "fastapi>=0.110",  # web API tests use TestClient
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["aprntc_robotics*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "sim: needs a simulator (MuJoCo/LeRobot) — runs in CI",
+  "hw: needs a physical robot — SKIPPED in CI by default (M3+)",
+  "live: hits real external services (needs real keys/config)",
+]

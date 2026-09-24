@@ -1,0 +1,19 @@
+# secrets & local
+.env
+*.local
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+# data / artifacts (episodes, sim rollouts, policy weights, lineage)
+/data/
+*.mcap
+*.ckpt
+*.onnx
+# web
+web/node_modules/
+web/dist/
+# os
+.DS_Store
