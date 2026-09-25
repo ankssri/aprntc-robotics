@@ -71,7 +71,12 @@ class Labeler(Protocol):
 
 class Distiller(Protocol):
     def mine(self, episodes) -> TrainingSet: ...           # failures + intervention corrections
-    def produce_candidate(self, parent, training_set) -> PolicyArtifact: ...  # via LeRobot
+    def produce_candidate(self, parent, training_set) -> PolicyArtifact: ...  # via TrainingBackend
+
+class TrainingBackend(Protocol):       # framework-agnostic child production (PROPOSED M1+; docs/FRAMEWORK_AGNOSTIC.md)
+    def train(self, parent, dataset, out, cfg) -> PolicyArtifact: ...
+    # adapters: LeRobot / π0(openpi) / Isaac / command|container|webhook|python (BYO).
+    # DEFAULT = fine-tune the parent in its OWN framework — never downgrade (invariant 8b).
 
 class ShadowRunner(Protocol):
     def observe(self, obs, parent_action) -> None: ...     # ghost child action; NEVER actuates
@@ -90,6 +95,7 @@ class LineageRegistry(Protocol):
 
 ## 5. The staged safety funnel (the acceptance bar) — see TEST_PLAN §Acceptance
 A candidate is promoted ONLY if it clears ALL, in order:
+0. **No-downgrade pre-check** *(PROPOSED, framework-agnostic — docs/FRAMEWORK_AGNOSTIC.md)* — candidate framework/model-class/capacity ≥ parent's, else flagged **not apples-to-apples**; plus a broad-regression parity check. Prevents a weaker retraining stack from faking a verdict.
 1. **Sim eval** — child vs parent on frozen scenarios + **safety/collision regression set (zero-tolerance)**. Win-rate with Wilson CI.
 2. **Hardware-in-the-loop** (when hardware exists) — real compute + rig, no people near.
 3. **Shadow mode** — ghost outputs on live-ish traffic; divergence + would-be-intervention rate.

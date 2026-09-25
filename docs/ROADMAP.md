@@ -52,6 +52,14 @@ The core product loop, end to end, in simulation.
   an N-worker fleet aggregates experience. (TEST_PLAN L4)
 - **Mostly no robot** (SO-101 demo optional for credibility).
 
+## Framework-agnostic track (PROPOSED, folds into M1–M3)
+The champion may be built in any stack (π0 / Isaac / LeRobot / proprietary). aprntc must not force a
+child into a weaker framework (that would fake a "worse" verdict). Design: a pluggable
+`TrainingBackend` seam (default = fine-tune parent in its own stack; **no-downgrade**, invariant 8b),
+framework-neutral eval via ONNX/served endpoint, built-in templates (LeRobot/π0/Isaac) + a Web UI
+"Connect your policy" picker so onboarding needs no integration code. Full design + phased plan:
+**docs/FRAMEWORK_AGNOSTIC.md** (visual: docs/solution-design.html §H–J).
+
 ## Rough timeline (indicative)
 - Solo/prototype: ~4–5 months to M4 (aggressive).
 - Small team (2–3 eng: 1 RL/robot-learning, 1 systems/backend, 1 part-time sim/ROS): ~3 months to a credible OSS M4.

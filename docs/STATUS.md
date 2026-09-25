@@ -28,6 +28,28 @@ premise before building the ops layer. (ROADMAP M0; TEST_PLAN L2.) No net-new fr
 
 ---
 
+## M0 — spike 🟡 IN PROGRESS (2026-09-26)
+**Done:**
+- `src/aprntc_robotics/gate/stats.py` — Wilson score interval + paired win-rate (the one M0 keeper). Stdlib-only, substrate-agnostic (ADR 0002).
+- `scripts/spike_child_vs_parent.py` — runs the whole honest loop (train parent + train child + eval both + gate) on ONE GPU; modes: default (real, needs GPU), `--print-commands` (rehearse, no spend), `--dry-run` (synthetic wiring check), `--score-from DIR` (score eval JSONs with the tested gate, no GPU).
+- `docs/M0_RUNBOOK.md` + `scripts/m0_hfjob.sh` — run the spike on **Hugging Face Jobs** (managed GPUs, `hf jobs run huggingface/lerobot-gpu:latest`) from a laptop, no local GPU. LeRobot 0.6.2 can dispatch training to Jobs but NOT eval, so the whole loop runs in one GPU job; scoring is local via `--score-from`.
+- Design added: `docs/FRAMEWORK_AGNOSTIC.md` + `docs/solution-design.html` (framework-agnostic policy production, PROPOSED M1+).
+
+**Verified:** full suite **16 tests green** (Python 3.12). **Smoke run on HF Jobs** (l4x1, 200 steps, 6 eval eps, seed 0) completed end-to-end: parent 0% / child 0% → tie → **FAIL as expected** (both undertrained; proves the pipeline train→eval→upload→download→score works).
+
+**Live findings (LeRobot 0.6.2 on HF Jobs — all fixed in the runbook/script):**
+- lerobot 0.6.2 needs **Python 3.12** (0.4.4 on PyPI lacks `--job.target`).
+- `hf jobs run … bash -lc` → the `-l` collides with hf's `--label`; use **`bash -c`**.
+- diffusion policy has **no `scheduler_decay_steps`** flag → omit it.
+- train locally-only → **`--policy.push_to_hub=false`** (else it demands a repo_id).
+- training image lacks the sim env → **`uv pip install --python /lerobot/.venv/bin/python gym-pusht`** and verify import before training.
+- eval async workers don't re-import gym_pusht → **`--eval.use_async_envs=false`**.
+- eval schema is **`per_task[].metrics.successes`** (not `per_episode`) — parser handles both.
+
+**Next:** the real run — seed 0 + seed 1 (10k steps, 20 vs 200 demos, 50 eval seeds) → record parent/child success + win-rate + Wilson CI + PASS/FAIL here; then M1. (Real seed-0 job launched 2026-09-26.)
+
+---
+
 <!-- TEMPLATE for each future stage — copy, fill, keep the history:
 
 ## <Milestone/Stage> — <name> ✅ DONE (YYYY-MM-DD)

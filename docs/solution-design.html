@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aprntc-robotics — Solution Design</title>
+<style>
+  :root{
+    --bg:#ffffff; --fg:#16202b; --muted:#5b6b7a; --line:#dfe7ef; --card:#f6f9fc;
+    --accent:#1F4E79; --accent2:#2E75B6; --good:#1a8f5a; --warn:#c0392b; --gold:#b7791f;
+    --oss:#2E75B6; --ossbg:#e9f1fb; --build:#1a8f5a; --buildbg:#e7f5ee; --mix:#b7791f; --mixbg:#f7f0e0;
+    --box:#eef4fa; --boxln:#c3d7ea;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#0e141a; --fg:#e7eef5; --muted:#9fb0bf; --line:#243140; --card:#131d27;
+    --accent:#7db3e8; --accent2:#a9cdf0; --good:#54d69b; --warn:#ff8a7a; --gold:#e0b352;
+    --oss:#7db3e8; --ossbg:#152634; --build:#54d69b; --buildbg:#12271d; --mix:#e0b352; --mixbg:#2a2214;
+    --box:#16232f; --boxln:#2c4256;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0e141a; --fg:#e7eef5; --muted:#9fb0bf; --line:#243140; --card:#131d27;
+    --accent:#7db3e8; --accent2:#a9cdf0; --good:#54d69b; --warn:#ff8a7a; --gold:#e0b352;
+    --oss:#7db3e8; --ossbg:#152634; --build:#54d69b; --buildbg:#12271d; --mix:#e0b352; --mixbg:#2a2214;
+    --box:#16232f; --boxln:#2c4256;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);line-height:1.55;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:32px 16px 80px}
+  h1{font-size:1.8rem;color:var(--accent);margin:0 0 4px}
+  .lede{color:var(--muted);margin:0 0 14px}
+  hr.rule{border:0;border-top:3px solid var(--accent);margin:14px 0 24px}
+  h2{font-size:1.2rem;color:var(--accent2);margin:34px 0 4px}
+  .sub{color:var(--muted);font-size:.92rem;margin:0 0 14px}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--box);border:1px solid var(--boxln);border-radius:4px;padding:0 5px;font-size:.85em}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:6px 0 8px;font-size:.85rem}
+  .lg{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid}
+  .sw-oss{background:var(--ossbg);border-color:var(--oss)}
+  .sw-build{background:var(--buildbg);border-color:var(--build)}
+  .sw-mix{background:var(--mixbg);border-color:var(--mix)}
+
+  /* svg figures */
+  figure{margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 12px}
+  figcaption{color:var(--muted);font-size:.82rem;text-align:center;margin-top:8px}
+  svg{display:block;width:100%;height:auto}
+  .mbox{fill:var(--box);stroke:var(--boxln);stroke-width:1.5}
+  .macc{fill:var(--ossbg);stroke:var(--oss);stroke-width:2}
+  .mbld{fill:var(--buildbg);stroke:var(--build);stroke-width:2}
+  .t{fill:var(--fg);font:600 13px -apple-system,Segoe UI,Roboto,sans-serif}
+  .ts{fill:var(--muted);font:500 11px ui-monospace,Consolas,monospace}
+  .ar{stroke:var(--accent2);stroke-width:2;fill:none;marker-end:url(#a1)}
+
+  /* pipeline */
+  .flow{display:flex;flex-direction:column;gap:0}
+  .steprow{display:flex;align-items:stretch;gap:12px}
+  .stepnum{flex:0 0 34px;display:flex;flex-direction:column;align-items:center}
+  .circ{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;
+    display:flex;align-items:center;justify-content:center;font-size:.9rem;flex:0 0 auto}
+  .conn{flex:1 1 auto;width:2px;background:var(--boxln);margin:2px 0}
+  .card{flex:1 1 auto;border-radius:10px;padding:11px 14px;margin-bottom:12px;border:1px solid var(--line)}
+  .card.oss{background:var(--ossbg);border-color:var(--oss)}
+  .card.build{background:var(--buildbg);border-color:var(--build)}
+  .card.mix{background:var(--mixbg);border-color:var(--mix)}
+  .card .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .card h3{margin:0;font-size:1rem}
+  .who{font-size:.72rem;font-weight:800;padding:2px 9px;border-radius:20px;white-space:nowrap}
+  .who.oss{background:var(--oss);color:#fff} .who.build{background:var(--build);color:#062012} .who.mix{background:var(--mix);color:#20180a}
+  .card p{margin:5px 0 6px;font-size:.9rem}
+  .tech{font-size:.82rem;color:var(--muted)}
+  .tech b{color:var(--fg)}
+  .io{font-family:ui-monospace,Consolas,monospace;font-size:.78rem;color:var(--accent2)}
+  .loopnote{margin:2px 0 18px 46px;font-size:.85rem;color:var(--gold)}
+
+  /* tables */
+  .tbl{width:100%;border-collapse:collapse;margin:8px 0 6px;font-size:.86rem}
+  .tbl th,.tbl td{text-align:left;vertical-align:top;padding:8px 10px;border:1px solid var(--line)}
+  .tbl th{background:var(--box);color:var(--accent2);font-weight:700;font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+  .tbl td code{white-space:nowrap}
+  .tbl tr:nth-child(even) td{background:var(--card)}
+  .tag{display:inline-block;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:20px;white-space:nowrap}
+  .tag.oss{background:var(--oss);color:#fff}.tag.build{background:var(--build);color:#062012}.tag.mix{background:var(--mix);color:#20180a}
+
+  /* stack map */
+  .stack{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+  .layer{border-radius:10px;padding:12px 14px;border:1px solid var(--line);background:var(--card)}
+  .layer .ln{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .comp{background:var(--buildbg);border:1px solid var(--build);border-radius:8px;padding:7px 10px;font-size:.83rem;flex:1 1 auto;min-width:120px}
+  .comp b{display:block} .comp span{color:var(--muted);font-size:.78rem}
+  .comp.ossc{background:var(--ossbg);border-color:var(--oss)}
+  .comp.top{background:var(--box);border-color:var(--accent2)}
+  .arrowdown{text-align:center;color:var(--boxln);font-size:1.1rem;margin:-4px 0}
+
+  /* funnel */
+  .funnel{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .tier{border:1px solid var(--line);border-left:5px solid var(--accent2);border-radius:8px;padding:10px 14px;background:var(--card)}
+  .tier.gate{border-left-color:var(--warn)}
+  .tier .th{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .tier b{font-size:.95rem}
+  .tier .tt{font-size:.78rem;color:var(--muted)}
+  .tier p{margin:4px 0 0;font-size:.85rem}
+  .zero{color:var(--warn);font-weight:800}
+  .note{background:var(--box);border:1px solid var(--boxln);border-radius:8px;padding:10px 14px;font-size:.85rem;margin:10px 0}
+  .tag.prop{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
+  .tag.built{background:var(--good);color:#fff}
+  .propbar{display:inline-block;font-size:.72rem;font-weight:800;color:var(--gold);border:1px dashed var(--gold);border-radius:20px;padding:1px 10px;margin-left:8px;vertical-align:middle}
+  /* ui mock */
+  .mock{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card)}
+  .mock .mt{font-weight:700;margin-bottom:2px}
+  .pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+  .fw{border:1.5px solid var(--boxln);border-radius:10px;padding:10px 8px;text-align:center;background:var(--bg)}
+  .fw.sel{border-color:var(--accent2);background:var(--ossbg)}
+  .fw b{display:block;font-size:.86rem} .fw span{color:var(--muted);font-size:.72rem}
+  .field{margin:8px 0}
+  .field label{display:block;font-size:.8rem;font-weight:600;color:var(--fg);margin-bottom:3px}
+  .field .hint{font-size:.74rem;color:var(--muted);margin-top:3px}
+  .field .inp{display:block;border:1px solid var(--boxln);border-radius:7px;padding:7px 9px;font-family:ui-monospace,Consolas,monospace;font-size:.8rem;background:var(--bg);color:var(--fg)}
+  .btn{display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:8px 14px;font-size:.85rem;font-weight:700;border:0;margin-top:8px}
+  @media (max-width:640px){.wrap{padding:24px 12px 60px}h1{font-size:1.5rem}.tbl{font-size:.8rem}.tbl th,.tbl td{padding:6px 7px}.pick{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>aprntc-robotics — Solution Design</h1>
+  <p class="lede">A software/product build spec for <b>RobotOps</b> (codename “Shadow”): the safe-promotion + continual-evaluation layer that decides whether a candidate robot policy is better, and promotes/rolls it back across a fleet — with the exact tech stack at every step.</p>
+  <hr class="rule">
+
+  <div class="legend">
+    <span class="lg"><span class="sw sw-oss"></span> LeRobot / open-source we reuse (behind seams)</span>
+    <span class="lg"><span class="sw sw-build"></span> aprntc-robotics (we build)</span>
+    <span class="lg"><span class="sw sw-mix"></span> mixed (we orchestrate, LeRobot executes)</span>
+  </div>
+
+  <!-- SYSTEM ARCHITECTURE -->
+  <h2>0 · System architecture — the services and how they talk</h2>
+  <p class="sub">Two delivery surfaces (Web UI + API/SDK) sit on a FastAPI control plane, which drives an orchestrator, a Postgres-indexed episode store, a policy registry, and GPU compute on Hugging Face Jobs. Heavy ML is off the hot path (async); the safety gate is human-gated.</p>
+  <figure>
+    <svg viewBox="0 0 940 300" role="img" aria-label="System architecture data flow">
+      <defs><marker id="a1" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="var(--accent2)"/></marker></defs>
+      <!-- clients -->
+      <rect class="mbox" x="16" y="28" width="150" height="46" rx="9"/>
+      <text class="t" x="91" y="49" text-anchor="middle">Web UI</text>
+      <text class="ts" x="91" y="65" text-anchor="middle">React · Vite · Tailwind</text>
+      <rect class="mbox" x="16" y="96" width="150" height="46" rx="9"/>
+      <text class="t" x="91" y="117" text-anchor="middle">Client SDK</text>
+      <text class="ts" x="91" y="133" text-anchor="middle">Python · your robot code</text>
+      <!-- control plane -->
+      <rect class="mbld" x="230" y="62" width="170" height="52" rx="9"/>
+      <text class="t" x="315" y="83" text-anchor="middle">Control plane API</text>
+      <text class="ts" x="315" y="99" text-anchor="middle">FastAPI · Pydantic v2</text>
+      <!-- orchestrator -->
+      <rect class="mbld" x="470" y="18" width="170" height="46" rx="9"/>
+      <text class="t" x="555" y="39" text-anchor="middle">Orchestrator</text>
+      <text class="ts" x="555" y="55" text-anchor="middle">Prefect 3 (M3+)</text>
+      <!-- store -->
+      <rect class="mbld" x="470" y="80" width="170" height="46" rx="9"/>
+      <text class="t" x="555" y="101" text-anchor="middle">Episode store + registry</text>
+      <text class="ts" x="555" y="117" text-anchor="middle">Postgres 16 · MCAP</text>
+      <!-- gate -->
+      <rect class="mbld" x="470" y="142" width="170" height="46" rx="9"/>
+      <text class="t" x="555" y="163" text-anchor="middle">Promotion gate</text>
+      <text class="ts" x="555" y="179" text-anchor="middle">gate/stats.py · Wilson CI</text>
+      <!-- compute -->
+      <rect class="macc" x="710" y="50" width="200" height="52" rx="9"/>
+      <text class="t" x="810" y="71" text-anchor="middle">GPU compute</text>
+      <text class="ts" x="810" y="87" text-anchor="middle">HF Jobs · LeRobot · PyTorch</text>
+      <!-- sim -->
+      <rect class="macc" x="710" y="120" width="200" height="52" rx="9"/>
+      <text class="t" x="810" y="141" text-anchor="middle">Simulator</text>
+      <text class="ts" x="810" y="157" text-anchor="middle">gym-pusht · MuJoCo · Isaac</text>
+      <!-- artifacts -->
+      <rect class="mbox" x="710" y="206" width="200" height="52" rx="9"/>
+      <text class="t" x="810" y="227" text-anchor="middle">Artifacts</text>
+      <text class="ts" x="810" y="243" text-anchor="middle">safetensors · eval_info.json</text>
+      <!-- arrows -->
+      <path class="ar" d="M166,51 L200,51 L200,80 L226,80"/>
+      <path class="ar" d="M166,119 L200,119 L200,92 L226,92"/>
+      <path class="ar" d="M400,80 L450,80 L450,41 L466,41"/>
+      <path class="ar" d="M400,90 L466,102"/>
+      <path class="ar" d="M400,98 L450,98 L450,165 L466,165"/>
+      <path class="ar" d="M640,41 L680,41 L680,72 L706,72"/>
+      <path class="ar" d="M640,165 L678,165 L678,146 L706,146"/>
+      <path class="ar" d="M810,102 L810,118"/>
+      <path class="ar" d="M810,172 L810,204"/>
+      <text class="ts" x="470" y="285" text-anchor="start" fill="var(--muted)">Tap is async + fail-open · Shadow computes ghost outputs only, never actuates · human at the promotion gate</text>
+    </svg>
+    <figcaption>Green = we build · blue = OSS we reuse behind seams (<code>SimEnv</code>, <code>PolicyProvider</code>, <code>EpisodeStore</code>, <code>Labeler</code>, <code>PromotionGate</code>).</figcaption>
+  </figure>
+
+  <!-- POLICY MODEL -->
+  <h2>A · The “policy” — the robot's brain (a PyTorch model)</h2>
+  <p class="sub">No LLM. A supervised network: <code>camera image + robot state → motor action</code>. In M0 it's <b>Diffusion Policy</b> (LeRobot 0.6.2). Interchangeable via ONNX / LeRobot format.</p>
+  <figure>
+    <svg viewBox="0 0 860 210" role="img" aria-label="Policy model internals">
+      <defs><marker id="a2" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="var(--accent2)"/></marker></defs>
+      <rect class="mbox" x="16" y="30" width="150" height="46" rx="9"/>
+      <text class="t" x="91" y="52" text-anchor="middle">camera image</text>
+      <text class="ts" x="91" y="68" text-anchor="middle">(B,3,H,W)</text>
+      <rect class="mbox" x="16" y="120" width="150" height="46" rx="9"/>
+      <text class="t" x="91" y="142" text-anchor="middle">robot state</text>
+      <text class="ts" x="91" y="158" text-anchor="middle">(B,state_dim)</text>
+      <rect class="macc" x="230" y="30" width="170" height="46" rx="9"/>
+      <text class="t" x="315" y="52" text-anchor="middle">ResNet-18 encoder</text>
+      <text class="ts" x="315" y="68" text-anchor="middle">torchvision</text>
+      <rect class="macc" x="470" y="72" width="200" height="52" rx="9"/>
+      <text class="t" x="570" y="94" text-anchor="middle">conditional 1D U-Net</text>
+      <text class="ts" x="570" y="110" text-anchor="middle">(ACT: transformer) — diffusion</text>
+      <rect class="mbox" x="710" y="72" width="134" height="52" rx="9"/>
+      <text class="t" x="777" y="94" text-anchor="middle">actions</text>
+      <text class="ts" x="777" y="110" text-anchor="middle">(B,horizon,act_dim)</text>
+      <path class="ar" style="marker-end:url(#a2)" d="M166,53 L226,53"/>
+      <path class="ar" style="marker-end:url(#a2)" d="M166,143 L226,143 L226,110 L466,110 L466,104"/>
+      <path class="ar" style="marker-end:url(#a2)" d="M400,60 L440,60 L440,92 L466,92"/>
+      <path class="ar" style="marker-end:url(#a2)" d="M670,98 L706,98"/>
+      <text class="ts" x="430" y="195" text-anchor="middle" fill="var(--muted)">trained with PyTorch 2.11 on recorded demos · DDPM scheduler (diffusers) · saved as pretrained_model/model.safetensors + config.json</text>
+    </svg>
+    <figcaption>PushT: state = pusher x,y; act_dim = 2. Framework: LeRobot 0.6.2 + PyTorch 2.11 (CUDA). Config parsed by draccus; ~263M params.</figcaption>
+  </figure>
+
+  <!-- PIPELINE -->
+  <h2>B · The end-to-end pipeline (steps 0 → 6)</h2>
+  <p class="sub">Steps 0–2 &amp; 4 = LeRobot does the ML on GPU. Steps 3, 5, 6 = the decision/serving layer we build. This is exactly what the Hugging Face job runs, plus our gate.</p>
+
+  <div class="flow">
+
+    <div class="steprow">
+      <div class="stepnum"><div class="circ">0</div><div class="conn"></div></div>
+      <div class="card oss">
+        <div class="hd"><h3>Data — the recorded experience</h3><span class="who oss">LeRobot / HF</span></div>
+        <p>Per-timestep <span class="io">observation.image</span> (MP4) + <span class="io">observation.state</span> + <span class="io">action</span> + <span class="io">reward</span> + <span class="io">episode_index</span>.</p>
+        <div class="tech"><b>Tech:</b> <code>LeRobotDataset</code> (Parquet + MP4, torchcodec video backend) on Hugging Face Hub · dataset <code>lerobot/pusht</code> · loaded via <code>--dataset.repo_id</code>/<code>--dataset.episodes</code></div>
+      </div>
+    </div>
+
+    <div class="steprow">
+      <div class="stepnum"><div class="circ">1</div><div class="conn"></div></div>
+      <div class="card oss">
+        <div class="hd"><h3>Train PARENT (deliberately weak)</h3><span class="who oss">LeRobot</span></div>
+        <p>Supervised-train Diffusion Policy on a <b>subset</b> of episodes → weak parent checkpoint (the champion baseline to beat).</p>
+        <div class="tech"><b>Tech:</b> <code>lerobot-train --policy.type=diffusion --dataset.episodes=[0..N]</code> (PyTorch 2.11/CUDA, AdamW, safetensors) on <b>HF Jobs</b> <code>huggingface/lerobot-gpu:latest</code>, flavor <code>l4x1</code> → <span class="io">parent/checkpoints/…/pretrained_model</span></div>
+      </div>
+    </div>
+
+    <div class="steprow">
+      <div class="stepnum"><div class="circ">2</div><div class="conn"></div></div>
+      <div class="card oss">
+        <div class="hd"><h3>Run / OBSERVE in the simulator</h3><span class="who oss">LeRobot + sim</span></div>
+        <p>Roll the checkpoint out for N held-out seeds; record each episode + a success flag. In production this is the live <b>tap</b> (async, fail-open) on the running robot.</p>
+        <div class="tech"><b>Tech:</b> <code>lerobot-eval --env.type=pusht --eval.use_async_envs=false</code> + <b>gym-pusht</b> (Gymnasium; MuJoCo/Isaac for other tasks) → <span class="io">eval_info.json</span> (<code>per_task[].metrics.successes</code>)</div>
+      </div>
+    </div>
+
+    <div class="steprow">
+      <div class="stepnum"><div class="circ">3</div><div class="conn"></div></div>
+      <div class="card build">
+        <div class="hd"><h3>LABEL — success &amp; interventions</h3><span class="who build">we build · label/</span></div>
+        <p>Turn raw rollouts into labels. Sim: read the env's success check (PushT: target coverage ≥ threshold). Real product: <b>human takeovers/teleop</b> are the override-capable anchor label; reward-model/LLM-judge is only a weak prior. <b>No LLM decides promotion.</b></p>
+        <div class="tech"><b>Tech:</b> env <code>reward</code>/<code>success</code> field · our <code>label/fusion.py</code> (interventions anchor, ported) · Python 3.11 stdlib</div>
+      </div>
+    </div>
+
+    <div class="steprow">
+      <div class="stepnum"><div class="circ">4</div><div class="conn"></div></div>
+      <div class="card mix">
+        <div class="hd"><h3>DISTILL + train CHILD</h3><span class="who mix">we orchestrate · framework trains</span></div>
+        <p>Curate the child's training set, then train via the <b>TrainingBackend seam</b> — default = <b>fine-tune the parent in its own framework</b> (never downgrade; see §H). LeRobot is one adapter; π0 / Isaac / bring-your-own are others.</p>
+        <div class="tech"><b>Tech:</b> our <code>distill/</code> (curation) → <code>TrainingBackend</code> adapter (LeRobot / openpi / Isaac / command) → child checkpoint. <span style="color:var(--gold)">M0 uses the LeRobot command directly; the generic seam is §H (proposed).</span></div>
+      </div>
+    </div>
+
+    <div class="steprow">
+      <div class="stepnum"><div class="circ">5</div><div class="conn"></div></div>
+      <div class="card build">
+        <div class="hd"><h3>EVALUATE child vs parent — the GATE</h3><span class="who build">we build · gate/</span></div>
+        <p>Run both on the <b>same held-out seeds</b> → paired success → win-rate + Wilson 95% CI + <span class="zero">zero-tolerance</span> safety/collision regression check → promote / reject. Powered N (≥50 seeds) so the CI can clear 50%.</p>
+        <div class="tech"><b>Tech:</b> <code>lerobot-eval</code> ×2 → our <code>gate/stats.py</code> (Wilson score interval, stdlib <code>math</code>) + staged funnel · <code>scripts/spike_child_vs_parent.py --score-from</code></div>
+      </div>
+    </div>
+
+    <div class="steprow">
+      <div class="stepnum"><div class="circ">6</div></div>
+      <div class="card build">
+        <div class="hd"><h3>PROMOTE / ROLLBACK + lineage</h3><span class="who build">we build · serving/ + lineage/</span></div>
+        <p>“Promote” = flip a pointer to the child's checkpoint id (serving hands out the active one). Rollback = flip back (one click). Record generation G0 → G1 with full evidence. <b>Human at the gate (Phase 1).</b></p>
+        <div class="tech"><b>Tech:</b> our <code>serving/</code> registry (Postgres 16 / JSON) + <code>lineage/</code> · <b>FastAPI</b> <code>GET /api/policies/{id}/active</code></div>
+      </div>
+    </div>
+
+  </div>
+  <div class="loopnote">↺ repeat — the promoted child becomes the new parent; go back to step 2 (observe) for the next generation.</div>
+
+  <!-- EXACT TECH TABLE -->
+  <h2>C · Component ↔ package ↔ exact tech</h2>
+  <p class="sub">Every package in <code>src/aprntc_robotics/</code>, what it owns, the exact library/tool it uses, and the seam that keeps OSS swappable (anti-lock-in, permissive licenses only).</p>
+  <table class="tbl">
+    <thead><tr><th>Package</th><th>Owns</th><th>Exact tech</th><th>Seam / interface</th><th>Who</th></tr></thead>
+    <tbody>
+      <tr><td><code>sim/</code></td><td>Simulator behind one interface</td><td>gym-pusht (Gymnasium); MuJoCo MJX; NVIDIA Isaac Lab (later)</td><td><code>SimEnv</code></td><td><span class="tag oss">reuse</span></td></tr>
+      <tr><td><code>policy/</code></td><td>Load/run LeRobot checkpoints</td><td>LeRobot 0.6.2 · PyTorch 2.11 · safetensors · ONNX</td><td><code>PolicyProvider</code></td><td><span class="tag mix">mixed</span></td></tr>
+      <tr><td><code>episode/</code></td><td>Episode index + lineage + blobs</td><td>PostgreSQL 16 + psycopg 3 (index); MCAP / LeRobotDataset (blobs); rerun.io (viz)</td><td><code>EpisodeStore</code></td><td><span class="tag build">build</span></td></tr>
+      <tr><td><code>label/</code></td><td>Success + interventions → score</td><td>Python 3.11 stdlib · <code>fusion.py</code> (Wilson weights, ported)</td><td><code>Labeler</code></td><td><span class="tag build">build</span></td></tr>
+      <tr><td><code>distill/</code></td><td>Curate training set + launch train</td><td>our curation → <code>lerobot-train</code> (HF Jobs)</td><td><code>Distiller</code></td><td><span class="tag mix">mixed</span></td></tr>
+      <tr><td><code>gate/</code></td><td>Staged safety funnel + win-rate</td><td><code>gate/stats.py</code> — Wilson score interval, stdlib <code>math</code> (0 deps)</td><td><code>PromotionGate</code></td><td><span class="tag build">build</span></td></tr>
+      <tr><td><code>shadow/</code></td><td>Ghost outputs, never actuates</td><td>Python 3.11 · structural no-actuation guard (M2)</td><td><code>PolicyProvider</code> (read-only)</td><td><span class="tag build">build</span></td></tr>
+      <tr><td><code>serving/ + lineage/</code></td><td>Active-policy registry + generations</td><td>Postgres 16 / JSON registry; pointer flip = promote/rollback</td><td>FastAPI route</td><td><span class="tag build">build</span></td></tr>
+      <tr><td><code>orchestrate/</code></td><td>Run the loop on a cadence</td><td>Prefect 3 (from M3)</td><td>—</td><td><span class="tag build">build</span></td></tr>
+      <tr><td><code>web/ + api/</code></td><td>Dashboard + control-plane API</td><td>React 18 · Vite · Tailwind / FastAPI 0.110 · uvicorn · Pydantic v2</td><td>REST</td><td><span class="tag build">build</span></td></tr>
+      <tr><td><i>compute</i></td><td>Train/eval GPUs</td><td>Hugging Face Jobs (<code>hf jobs run</code>, image <code>huggingface/lerobot-gpu:latest</code>, l4x1/a10g-large); alt RunPod/Lambda</td><td><code>hf jobs</code></td><td><span class="tag oss">reuse</span></td></tr>
+    </tbody>
+  </table>
+
+  <!-- SAFETY FUNNEL -->
+  <h2>D · The staged safety funnel (step 5, expanded)</h2>
+  <p class="sub">A candidate must clear <b>every</b> tier in order — none skipped. The safety regression tier is <span class="zero">zero-tolerance</span>: any regression BLOCKS promotion regardless of win-rate. Interventions are the anchor; the judge is a weak prior.</p>
+  <div class="funnel">
+    <div class="tier"><div class="th"><b>T0 · Sim eval</b><span class="tt">M0–M1 · gate/stats.py</span></div>
+      <p>Child vs parent on frozen held-out seeds → win-rate + Wilson 95% CI. Pass = CI-low &gt; 50%. Tech: <code>lerobot-eval</code> ×2 → <code>win_rate_ci()</code>.</p></div>
+    <div class="tier gate"><div class="th"><b>T0.5 · No-downgrade check</b><span class="tt">framework-fairness guard</span></div>
+      <p>Candidate's framework / model class / capacity must be <b>≥</b> the parent's, else the comparison is flagged <b>not apples-to-apples</b> and blocked from auto-conclusions. Plus a parity check: broad (not narrow) regression ⇒ "suspected training regression", not a real loss. Prevents a weaker retraining stack from faking a verdict.</p></div>
+    <div class="tier gate"><div class="th"><b>T1 · Safety / collision regression</b><span class="tt zero">zero-tolerance</span></div>
+      <p>Run the held-out safety suite; any collision/limit regression above baseline BLOCKS — no override. Built in M1, never bolted on later.</p></div>
+    <div class="tier"><div class="th"><b>T2 · Shadow mode</b><span class="tt">M2 · shadow/</span></div>
+      <p>Challenger runs on the same observations, emits <b>ghost outputs only</b> (structurally cannot actuate) → divergence + would-be-intervention report.</p></div>
+    <div class="tier"><div class="th"><b>T3 · Supervised canary</b><span class="tt">M3 · first hardware</span></div>
+      <p>Real teleop interventions as labels (LeRobot HIL); limited supervised rollout on one arm before fleet promotion.</p></div>
+    <div class="tier gate"><div class="th"><b>Human gate</b><span class="tt">Phase 1 · default-OFF auto-promote</span></div>
+      <p>A human signs off with the full evidence chain. Robots carry a higher bar than the text product; auto-promotion is hard-gated off.</p></div>
+  </div>
+
+  <!-- DATA & ARTIFACTS -->
+  <h2>E · Data model &amp; artifacts</h2>
+  <p class="sub">What each step produces, its format, and where it lives. Privacy: sensor streams are scrubbed at ingest (faces/PII), raw episodes carry a TTL, secrets stay in <code>.env</code> (gitignored).</p>
+  <table class="tbl">
+    <thead><tr><th>Artifact</th><th>Produced by</th><th>Format / tech</th><th>Stored in</th></tr></thead>
+    <tbody>
+      <tr><td>Episode (obs, action, reward)</td><td>tap / sim rollout</td><td>MCAP (raw) · LeRobotDataset Parquet+MP4</td><td>Object store + Postgres index</td></tr>
+      <tr><td>Intervention (teleop correction)</td><td>human takeover</td><td>trajectory + timestamp; anchor label</td><td>Episode store (<code>label/</code>)</td></tr>
+      <tr><td>Policy checkpoint (the “brain”)</td><td><code>lerobot-train</code></td><td><code>model.safetensors</code> + <code>config.json</code> (~263M params)</td><td>HF Hub / object store; id in registry</td></tr>
+      <tr><td>Scorecard</td><td><code>lerobot-eval</code></td><td><code>eval_info.json</code> — <code>per_task[].metrics.successes</code></td><td>HF dataset repo / episode store</td></tr>
+      <tr><td>Gate report</td><td><code>gate/</code></td><td><code>results.json</code> — win-rate, Wilson CI, verdict</td><td>Lineage record (generation Gn)</td></tr>
+      <tr><td>Lineage / generation</td><td><code>lineage/</code></td><td>parent id → child id + evidence + who promoted</td><td>Postgres 16</td></tr>
+    </tbody>
+  </table>
+
+  <!-- API -->
+  <h2>F · API surface (control plane)</h2>
+  <p class="sub">The OSS integration path — custom builders drive the loop from their own environment. FastAPI 0.110 + Pydantic v2; the same endpoints back the Web UI.</p>
+  <table class="tbl">
+    <thead><tr><th>Method + path</th><th>Purpose</th><th>Key tech</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/policies</code></td><td>Register a parent (champion) policy</td><td>registry (Postgres)</td></tr>
+      <tr><td><code>POST /api/episodes</code></td><td>Stream episodes from the tap</td><td>EpisodeStore · MCAP</td></tr>
+      <tr><td><code>POST /api/interventions</code></td><td>Submit a human takeover (anchor label)</td><td>label/fusion.py</td></tr>
+      <tr><td><code>POST /api/eval</code></td><td>Trigger child-vs-parent sim eval</td><td>lerobot-eval on HF Jobs</td></tr>
+      <tr><td><code>GET /api/gate/{candidate_id}</code></td><td>Read the staged gate report</td><td>gate/stats.py</td></tr>
+      <tr><td><code>POST /api/promote</code> · <code>/api/rollback</code></td><td>Flip / restore the active pointer (human-gated)</td><td>serving/ + lineage/</td></tr>
+      <tr><td><code>GET /api/policies/{id}/active</code></td><td>Fetch the active checkpoint artifact</td><td>serving registry</td></tr>
+      <tr><td><code>GET /api/lineage/{policy}</code></td><td>Generations + evidence chain</td><td>lineage/ (Postgres)</td></tr>
+    </tbody>
+  </table>
+
+  <!-- MILESTONES -->
+  <h2>G · Milestones — what's built when</h2>
+  <table class="tbl">
+    <thead><tr><th>Milestone</th><th>Delivers</th><th>New tech introduced</th><th>Hardware</th></tr></thead>
+    <tbody>
+      <tr><td><b>M0</b> — de-risk spike <span class="tag build">now</span></td><td>Prove child-beats-parent in sim; keep <code>gate/stats.py</code></td><td>LeRobot 0.6.2 · HF Jobs · gym-pusht · Wilson CI</td><td>None (sim)</td></tr>
+      <tr><td><b>M1</b> — MVP closed loop</td><td>observe→label→distill→gate→promote/rollback + minimal UI/API</td><td>Postgres · FastAPI · React · episode schema · full funnel</td><td>None (sim)</td></tr>
+      <tr><td><b>M2</b> — shadow runner</td><td>Ghost-output challenger, never actuates; divergence report</td><td><code>shadow/</code> · no-actuation guard</td><td>None (sim)</td></tr>
+      <tr><td><b>M3</b> — full funnel + real interventions</td><td>HIL teleop labels, supervised canary, auto-rollback triggers</td><td>Prefect 3 · LeRobot HIL</td><td>One arm (SO-101)</td></tr>
+      <tr><td><b>M4</b> — fleet + OSS release</td><td>Multi-robot aggregation, ROS 2 packaging, Apache-2.0</td><td>ROS 2 Jazzy · fleet aggregation</td><td>Sim fleet (+ optional arm)</td></tr>
+    </tbody>
+  </table>
+
+  <!-- FRAMEWORK-AGNOSTIC -->
+  <h2>H · Framework-agnostic policy production <span class="propbar">proposed · M1+</span></h2>
+  <p class="sub">The champion may be built in any stack (π0, Isaac, LeRobot, proprietary). If aprntc forced every child to be retrained in one framework, it could <b>downgrade the model class</b> and produce a false “worse” verdict. Fix: split the seams and never retrain into a weaker stack.</p>
+
+  <table class="tbl">
+    <thead><tr><th>Seam</th><th>Job</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td><code>TrainingBackend</code></td><td>Produce the child — pluggable; <b>LeRobot is one adapter</b></td><td>default = <b>fine-tune the parent in its own framework</b> (capacity ≥ parent)</td></tr>
+      <tr><td><code>PolicyProvider</code> + <code>EvalRuntime</code></td><td>Run &amp; score both policies — <b>framework-neutral</b>, one shared <code>SimEnv</code></td><td>inference via <b>ONNX / served endpoint</b> only — no framework internals, no home-field advantage</td></tr>
+    </tbody>
+  </table>
+
+  <p class="sub" style="margin-top:12px"><b>Integration model — register once, aprntc invokes automatically.</b> The customer wraps their existing trainer to accept 3 standard inputs (parent checkpoint, curated dataset, output URI) and registers <i>how</i> to call it. aprntc supplies the <i>what</i> and <i>when</i>, runs it on the customer's compute, captures the checkpoint, and records lineage. It never needs the framework installed.</p>
+  <table class="tbl">
+    <thead><tr><th>Adapter kind</th><th>What the customer provides</th><th>Runs on</th></tr></thead>
+    <tbody>
+      <tr><td><code>command</code></td><td>a command + arg contract (this is exactly what M0 does with <code>lerobot-train</code>)</td><td>their compute (SSH / HF Jobs / K8s / cloud batch)</td></tr>
+      <tr><td><code>container</code></td><td>a Docker image + entrypoint</td><td>their container runtime</td></tr>
+      <tr><td><code>webhook</code></td><td>an endpoint aprntc POSTs a train-request to; returns a checkpoint URI</td><td>their training service</td></tr>
+      <tr><td><code>python</code></td><td>a <code>TrainingBackend</code> subclass (SDK)</td><td>in-process</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><b>Mental model:</b> aprntc knows <i>when</i> to train, <i>what</i> to train on, and <i>where the result goes</i>; you tell it <i>how</i> (your command, your compute). It fills the blanks and pulls the trigger — your pipeline does the training. M0 already proves this with the <code>command</code> adapter (LeRobot on HF Jobs).</div>
+
+  <!-- TEMPLATES + UI -->
+  <h2>I · Built-in orchestration templates + Web UI <span class="propbar">proposed · M1–M3</span></h2>
+  <p class="sub">To make onboarding trivial, aprntc ships ready-made adapter templates for popular stacks — the user picks one and fills a few blanks instead of writing integration/orchestration from scratch.</p>
+  <table class="tbl">
+    <thead><tr><th>Framework</th><th>Template (train command, filled by aprntc)</th><th>Inference (PolicyProvider)</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><b>LeRobot</b></td><td><code>lerobot-train --resume {{parent}} --dataset.repo_id {{data}} --output_dir {{out}}</code></td><td><code>lerobot-eval</code> / ONNX export</td><td><span class="tag built">reference — from M0</span></td></tr>
+      <tr><td><b>π0 (openpi)</b></td><td><code>python openpi/scripts/train.py --resume {{parent}} --data {{data}} --out {{out}}</code></td><td>openpi serve / ONNX</td><td><span class="tag prop">template — proposed</span></td></tr>
+      <tr><td><b>Isaac Lab</b></td><td><code>python train_child_isaac.py --resume-from {{parent}} --dataset {{data}} --output {{out}}</code></td><td>Isaac inference / ONNX</td><td><span class="tag prop">template — proposed</span></td></tr>
+      <tr><td><b>Custom</b></td><td>your <code>command</code> / <code>webhook</code> / <code>python</code> adapter</td><td>your ONNX / endpoint</td><td><span class="tag prop">BYO — proposed</span></td></tr>
+    </tbody>
+  </table>
+
+  <p class="sub" style="margin-top:12px">Web UI — a plain-language “Set up your model” screen backs these templates. It speaks the user's words; the precise internal terms stay in the config/API/SDK for engineers (mock):</p>
+  <div class="mock" role="img" aria-label="Web UI mock: set up your model">
+    <div class="mt">Set up your model</div>
+    <div class="sub" style="margin:0 0 6px">Pick the tool you trained your robot's model with — aprntc handles training a better version, testing it safely, and rolling it out. No integration code for supported tools.</div>
+    <div class="pick">
+      <div class="fw sel"><b>LeRobot</b><span>ACT · Diffusion · SmolVLA</span></div>
+      <div class="fw"><b>π0 (openpi)</b><span>VLA fine-tune</span></div>
+      <div class="fw"><b>Isaac Lab</b><span>NVIDIA GPU</span></div>
+      <div class="fw"><b>Custom</b><span>command · webhook</span></div>
+    </div>
+    <div class="field"><label>Your robot's current model</label><span class="inp">s3://acme/robot-models/current/best.pt</span>
+      <div class="hint">The trained model file your robot runs today. aprntc tries to build a better one and only swaps if it clearly wins. <i>(internally: parent checkpoint URI)</i></div></div>
+    <div class="field"><label>Training data</label><span class="inp">Automatic — built from where your robot fails</span>
+      <div class="hint">You don't prepare this. Each round aprntc assembles it from the robot's own mistakes + any human corrections. <i>(internally: corrective dataset, curated by <code>distill/</code>)</i></div></div>
+    <div class="field"><label>Where to train</label><span class="inp">Your GPU machine · or HF Jobs / Kubernetes / cloud</span>
+      <div class="hint">aprntc launches your training there; it doesn't need the framework installed itself. <i>(internally: <code>run_on</code> compute target)</i></div></div>
+    <button class="btn" type="button">Test connection &amp; run a trial round</button>
+  </div>
+  <div class="note"><b>Why the double labels:</b> “policy / checkpoint / <code>run_on</code>” are aprntc-internal engineering terms. The UI shows plain words (“your robot's current model”, “where to train”) so a first-time user needs zero aprntc vocabulary; the exact terms appear only in the API/SDK/config where engineers expect them.</div>
+
+  <!-- IMPLEMENTATION PLAN -->
+  <h2>J · Implementation plan (§H + §I)</h2>
+  <p class="sub">How the framework-agnostic seam + templates get built. Everything below is <b>new work</b> except the M0 reference path.</p>
+  <table class="tbl">
+    <thead><tr><th>Phase</th><th>Deliverable</th><th>Key tech</th><th>Status</th><th>Milestone</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Hardcoded LeRobot command path proves the <code>command</code>-adapter pattern</td><td><code>hf jobs run</code> · <code>lerobot-train/eval</code></td><td><span class="tag built">built</span></td><td>M0</td></tr>
+      <tr><td>1</td><td>Define <code>TrainingBackend</code> + <code>PolicyProvider</code> Protocols; command-adapter runner; refactor M0 into the LeRobot adapter (reference)</td><td>Python 3.11 · subprocess/job runner</td><td><span class="tag prop">proposed</span></td><td>M1</td></tr>
+      <tr><td>2</td><td>Framework-neutral eval (ONNX/served); <code>no-downgrade</code> gate check; lineage records framework + capacity</td><td>ONNX Runtime · <code>gate/</code> · <code>lineage/</code></td><td><span class="tag prop">proposed</span></td><td>M1</td></tr>
+      <tr><td>3</td><td>Built-in templates: LeRobot (ref), π0/openpi, Isaac; BYO <code>webhook</code>/<code>python</code> adapters</td><td>openpi · Isaac Lab adapters</td><td><span class="tag prop">proposed</span></td><td>M1–M2</td></tr>
+      <tr><td>4</td><td>Web UI “Connect your policy” picker + config; orchestrator wiring</td><td>React · FastAPI · Prefect 3</td><td><span class="tag prop">proposed</span></td><td>M2–M3</td></tr>
+    </tbody>
+  </table>
+
+  <!-- INVARIANTS -->
+  <h2>K · Invariants — do not break</h2>
+  <div class="note">
+    <b>1.</b> Shadow never actuates (structurally). &nbsp; <b>2.</b> Safety gates are zero-tolerance and un-skippable. &nbsp;
+    <b>3.</b> Interventions are the anchor; the judge is a weak prior (<code>judge ≠ policy</code>). &nbsp;
+    <b>4.</b> The eval/gold suite is never seen by training. &nbsp; <b>5.</b> Sim is the default test rig; hardware is additive. &nbsp;
+    <b>6.</b> Tap is async + fail-open (learning off the hot path). &nbsp; <b>7.</b> We improve the planner/skill layer only, never the safety-critical low-level controller. &nbsp;
+    <b>8.</b> Reuse OSS behind seams; permissive licenses (MIT / Apache-2.0) only. &nbsp; <b>8b.</b> Never retrain a candidate into a weaker stack than the champion (<b>no-downgrade</b>). &nbsp; <b>9.</b> Human at the promotion gate (Phase 1). &nbsp;
+    <b>10.</b> Privacy: scrub at ingest, TTL on raw episodes, never commit secrets.
+  </div>
+  <p class="sub" style="margin-top:14px">Scoping principle: aprntc-robotics is <b>not</b> a robot-learning framework — that is LeRobot / π0 / Isaac, which we reuse. We are the ops layer that safely decides <i>better-or-worse</i> and promotes/rolls back across a fleet.</p>
+
+</div>
+</body>
+</html>
