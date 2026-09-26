@@ -46,7 +46,16 @@ premise before building the ops layer. (ROADMAP M0; TEST_PLAN L2.) No net-new fr
 - eval async workers don't re-import gym_pusht → **`--eval.use_async_envs=false`**.
 - eval schema is **`per_task[].metrics.successes`** (not `per_episode`) — parser handles both.
 
-**Next:** the real run — seed 0 + seed 1 (10k steps, 20 vs 200 demos, 50 eval seeds) → record parent/child success + win-rate + Wilson CI + PASS/FAIL here; then M1. (Real seed-0 job launched 2026-09-26.)
+**Real run 1 (2026-09-26, HF Jobs l4x1, 10k steps, 20 vs 200 demos, 50 eval seeds, seed 0):**
+parent **0%** (0/50) · child **2%** (1/50) · win-rate 51% [37.6%, 64.3%] · W/L/T 1/0/49 → **FAIL**.
+*Finding:* not a loop failure — **both policies undertrained**, so no headroom (the mirror of the M0 doc's
+"parent too strong" trap: here the child is too weak). Diffusion Policy on PushT needs far more than 10k
+steps (canonical `diffusion_pusht` ≈ 200k); 10k = ~3 epochs for the child → it never became competent, so
+its 200-demo advantage can't show. Against a 0% parent the child only needs ~30–40% to clear the gate.
+
+**Next:** rerun with a larger step budget (≥50k steps; same 20 vs 200 demos / 50 seeds) so the child
+converges — target child ≥~40%. Then reproduce at seed 1, record PASS/FAIL, and begin M1. Consider ACT
+(`--policy.type=act`) as a faster/cheaper alternative. Use a fresh `RESULTS_REPO=anksri/m0-pusht-s0`.
 
 ---
 
