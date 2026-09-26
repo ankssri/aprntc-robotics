@@ -117,6 +117,8 @@
   .field .hint{font-size:.74rem;color:var(--muted);margin-top:3px}
   .field .inp{display:block;border:1px solid var(--boxln);border-radius:7px;padding:7px 9px;font-family:ui-monospace,Consolas,monospace;font-size:.8rem;background:var(--bg);color:var(--fg)}
   .btn{display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:8px 14px;font-size:.85rem;font-weight:700;border:0;margin-top:8px}
+  .cb{background:var(--box);border:1px solid var(--boxln);border-radius:8px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:.78rem;overflow-x:auto;white-space:pre;color:var(--fg);margin:8px 0}
+  h3.mini{font-size:.98rem;color:var(--accent2);margin:18px 0 4px}
   @media (max-width:640px){.wrap{padding:24px 12px 60px}h1{font-size:1.5rem}.tbl{font-size:.8rem}.tbl th,.tbl td{padding:6px 7px}.pick{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -330,8 +332,32 @@
   </div>
 
   <!-- DATA & ARTIFACTS -->
-  <h2>E · Data model &amp; artifacts</h2>
-  <p class="sub">What each step produces, its format, and where it lives. Privacy: sensor streams are scrubbed at ingest (faces/PII), raw episodes carry a TTL, secrets stay in <code>.env</code> (gitignored).</p>
+  <h2>E · Getting your data in, data model &amp; artifacts</h2>
+
+  <h3 class="mini">Getting your data in <span class="propbar">tap/SDK/import proposed · M1</span></h3>
+  <p class="sub">You don't hand aprntc a training set — you connect the <b>stream</b>, and <code>distill/</code> assembles the training/eval data each round from what the robot actually did. Manual upload is only for the cold start.</p>
+  <table class="tbl">
+    <thead><tr><th>Your situation</th><th>How it reaches aprntc</th><th>Format accepted</th><th>Lands in</th></tr></thead>
+    <tbody>
+      <tr><td>Live robot running</td><td>the <b>tap</b> — a lightweight recorder next to the robot streams each episode (async, fail-open, never blocks the control loop)</td><td>MCAP / typed stream</td><td>Episode store</td></tr>
+      <tr><td>A human takes over / corrects</td><td>the tap <b>flags the teleop takeover</b> as an intervention (anchor label) — automatic, no extra step</td><td>trajectory + timestamp</td><td><code>label/</code></td></tr>
+      <tr><td>Bootstrapping / existing logs</td><td>one-time <b>import</b> via SDK / CLI / Web UI, or point aprntc at a dataset URI</td><td>LeRobotDataset · MCAP · ROS 2 rosbag</td><td>Episode store</td></tr>
+      <tr><td>Simulation (M0 / M1)</td><td>aprntc <b>generates</b> episodes by running the policy in the sim — nothing to upload</td><td>eval rollouts</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <div class="cb">from aprntc import Client
+c = Client(api="https://aprntc.acme/api", token=...)
+
+ep = c.episodes.start(robot="arm-07", model="current")
+ep.append(obs=frame, action=cmd, reward=r)      # per timestep (the tap usually does this for you)
+ep.finish(success=False)
+
+c.interventions.submit(ep.id, teleop=corrected_traj, note="slipped on item")   # anchor label
+c.datasets.import_(uri="hf://acme/warehouse-logs")   # OR: bootstrap from logs you already have</div>
+  <p class="sub">REST equivalents (§F): <code>POST /api/episodes</code> · <code>POST /api/episodes/{id}/intervention</code>. Interventions are captured <i>as they happen</i> (highest-value signal, invariant 3) — not a separate upload chore.</p>
+
+  <h3 class="mini">Artifacts (what each step produces &amp; where it's stored)</h3>
+  <p class="sub">Privacy: sensor streams are scrubbed at ingest (faces/PII), raw episodes carry a TTL, secrets stay in <code>.env</code> (gitignored).</p>
   <table class="tbl">
     <thead><tr><th>Artifact</th><th>Produced by</th><th>Format / tech</th><th>Stored in</th></tr></thead>
     <tbody>

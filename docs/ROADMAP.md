@@ -22,7 +22,7 @@ child → eval child vs parent in sim → pick the winner manually.
 
 ### M1 — MVP closed loop in sim (+ the safety gate, + minimal UI/API)
 The core product loop, end to end, in simulation.
-- `episode/` schema+store (ADR 0009) · `tap/` async fail-open + intervention detector · `sim/` SimEnv +
+- `episode/` schema+store (ADR 0009) · `tap/` async fail-open + intervention detector **+ ingestion paths: SDK/REST stream + bulk import (LeRobotDataset/MCAP/ROS 2 rosbag)** · `sim/` SimEnv +
   scripted-oracle intervention (TEST_PLAN L3) · `label/` fusion (interventions anchor) · `distill/`
   candidate via LeRobot · `gate/` **staged sim tier + zero-tolerance safety gate + Wilson-CI win-rate**
   · `lineage/` promote/rollback · minimal `web/` (Gate + Promote/Rollback) + core API.
