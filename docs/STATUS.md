@@ -53,9 +53,16 @@ parent **0%** (0/50) · child **2%** (1/50) · win-rate 51% [37.6%, 64.3%] · W/
 steps (canonical `diffusion_pusht` ≈ 200k); 10k = ~3 epochs for the child → it never became competent, so
 its 200-demo advantage can't show. Against a 0% parent the child only needs ~30–40% to clear the gate.
 
-**Next:** rerun with a larger step budget (≥50k steps; same 20 vs 200 demos / 50 seeds) so the child
-converges — target child ≥~40%. Then reproduce at seed 1, record PASS/FAIL, and begin M1. Consider ACT
-(`--policy.type=act`) as a faster/cheaper alternative. Use a fresh `RESULTS_REPO=anksri/m0-pusht-s0`.
+**Real run 2 (2026-09-27, HF Jobs l4x1, 50k steps, 20 vs 200 demos, 50 eval seeds, seed 0 → `anksri/m0-pusht-s0`):**
+parent **0%** (0/50) · child **18%** (9/50) · win-rate 59% [45.2%, 71.5%] · **W/L/T 9/0/41** → **FAIL (barely)**.
+*Finding:* directionally strong — child fixed **9** parent failures, **0** regressions; clear trend 2%→18%
+as steps went 10k→50k. Not yet a statistical PASS because the CI lower bound (45.2%) is just under 50%:
+**41/50 scenarios are still both-fail ties** (child only 18% competent), which drags the win-rate toward
+0.5. On *decided* scenarios the child is 9–0. Diffusion/PushT converges ~200k steps; 50k isn't enough yet.
+
+**Next:** push the child further (≈150k steps; parent is data-starved and pins at 0% at any step count, so
+an asymmetric parent-short/child-long run saves cost) → target child ≥~40% so ties flip to wins and CI-low
+clears 50%. Then reproduce at seed 1, record PASS/FAIL, begin M1.
 
 ---
 
