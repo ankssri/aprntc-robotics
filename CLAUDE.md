@@ -55,16 +55,21 @@ better policy."* We wrap existing policies; we do not compete on models or data 
 - **Follow the funnel:** never let the safety gate become an afterthought — it is built in M1, not bolted on later.
 
 ## Current status
-See **[docs/STATUS.md](docs/STATUS.md)** — the build log. Read it to know what's done and what's next.
+See **[docs/STATUS.md](docs/STATUS.md)** — the build log (always the source of truth; update it below before trusting it).
 - **Stage 0 (scaffolding) ✅** — this doc set: CLAUDE.md, DESIGN, ROADMAP, STATUS, TEST_PLAN, ADRs, structure.
-- **Next: M0 spike** — prove child-beats-parent in sim on LeRobot, zero net-new code (de-risk the premise).
+- **M0 spike 🟡 IN PROGRESS** — the one keeper shipped: `src/aprntc_robotics/gate/stats.py` (Wilson CI + paired
+  win-rate, stdlib-only). Loop proven end-to-end on HF Jobs. Real run 2 (50k steps): child **18%** vs parent
+  **0%**, W/L/T 9/0/41 → **FAIL (barely)** — CI lower bound 45.2% < 50%, child still undertrained.
+  **Next:** push the child to ~150k steps for a statistical PASS. Read STATUS.md for the full run log + LeRobot 0.6.2 gotchas.
 
 ## Where the knowledge lives
 - **[docs/DESIGN.md](docs/DESIGN.md)** — full canonical design (components, interfaces, API contracts, data flow, acceptance bar). Source of truth for *what* and *why*.
 - **[docs/TEST_PLAN.md](docs/TEST_PLAN.md)** — how we test with NO robot (the layered strategy) + acceptance bars + regression discipline.
 - **[docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)** — repo layout + what each package owns.
 - **[docs/ROADMAP.md](docs/ROADMAP.md)** — milestones M0–M4 + sequencing.
-- **[docs/decisions/](docs/decisions/)** — ADRs: load-bearing decisions + rejected alternatives.
+- **[docs/M0_RUNBOOK.md](docs/M0_RUNBOOK.md)** — how to run the M0 spike on managed GPUs (HF Jobs) from a laptop, no local GPU.
+- **[docs/FRAMEWORK_AGNOSTIC.md](docs/FRAMEWORK_AGNOSTIC.md)** — framework-agnostic policy production (PROPOSED, M1+; also `docs/solution-design.html`).
+- **[docs/decisions/](docs/decisions/)** — ADRs 0001–0009: load-bearing decisions + rejected alternatives.
 
 ## Stack quick-reference
 - **Lang:** Python 3.11. **Robot middleware:** ROS 2 (Jazzy). **Sim:** MuJoCo (MJX) first; Isaac later; LIBERO / Meta-World benchmark tasks (via LeRobot).
@@ -79,9 +84,23 @@ See **[docs/STATUS.md](docs/STATUS.md)** — the build log. Read it to know what
    policy, stream episodes, submit interventions, trigger eval, read the gate report, fetch the active
    policy artifact, promote/rollback. This is the OSS integration path.
 
-## How to run (targets — filled in as stages land)
+## How to run
 ```bash
-.venv/bin/python -m pytest                          # unit tests (sim + synthetic, no hardware)
-.venv/bin/python -m pytest -m sim                   # sim-backed integration (needs MuJoCo/LeRobot extra)
-.venv/bin/python scripts/demo_sim_loop.py           # M1: observe→label→distill→gate→promote in sim
+# Tests (CI runs the "not hw and not live" set — synthetic + sim, no hardware)
+.venv/bin/python -m pytest                                   # full suite (the Stop hook runs this too)
+.venv/bin/python -m pytest -m "not hw and not live"          # exactly what CI runs
+.venv/bin/python -m pytest -m sim                            # sim-backed only (needs MuJoCo/LeRobot extra)
+.venv/bin/python -m pytest tests/test_gate_stats.py -q       # one file
+.venv/bin/python -m pytest tests/test_gate_stats.py::test_name -q   # one test
+
+# M0 spike — child-vs-parent in sim (scripts/spike_child_vs_parent.py). No-GPU modes first:
+.venv/bin/python scripts/spike_child_vs_parent.py --dry-run --eval-seeds 50 --seed 0  # synthetic wiring check, no LeRobot/GPU
+.venv/bin/python scripts/spike_child_vs_parent.py --print-commands                    # rehearse: echo exact cmds, no spend
+.venv/bin/python scripts/spike_child_vs_parent.py --score-from data/m0/<run>          # score eval JSONs with the tested gate, no GPU
+.venv/bin/python scripts/spike_child_vs_parent.py --seed 0                            # REAL run: needs a GPU + LeRobot
+# Running the real spike on managed GPUs from a laptop (HF Jobs): see docs/M0_RUNBOOK.md + scripts/m0_hfjob.sh
 ```
+
+**Install:** `pip install -e '.[dev]'`. The core is intentionally dependency-light (stdlib only); heavy
+vendor libs live in extras (`[sim] [lerobot] [ros] [viz] [web] [postgres] [orchestrate]`, or `[all]`) and
+are imported ONLY inside their adapter module (invariant 8 / ADR 0008).
