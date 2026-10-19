@@ -28,6 +28,44 @@ premise before building the ops layer. (ROADMAP M0; TEST_PLAN L2.) No net-new fr
 
 ---
 
+## M0 — spike 🟡 IN PROGRESS (2026-09-26)
+**Done:**
+- `src/aprntc_robotics/gate/stats.py` — Wilson score interval + paired win-rate (the one M0 keeper). Stdlib-only, substrate-agnostic (ADR 0002).
+- `scripts/spike_child_vs_parent.py` — runs the whole honest loop (train parent + train child + eval both + gate) on ONE GPU; modes: default (real, needs GPU), `--print-commands` (rehearse, no spend), `--dry-run` (synthetic wiring check), `--score-from DIR` (score eval JSONs with the tested gate, no GPU).
+- `docs/M0_RUNBOOK.md` + `scripts/m0_hfjob.sh` — run the spike on **Hugging Face Jobs** (managed GPUs, `hf jobs run huggingface/lerobot-gpu:latest`) from a laptop, no local GPU. LeRobot 0.6.2 can dispatch training to Jobs but NOT eval, so the whole loop runs in one GPU job; scoring is local via `--score-from`.
+- Design added: `docs/FRAMEWORK_AGNOSTIC.md` + `docs/solution-design.html` (framework-agnostic policy production, PROPOSED M1+).
+
+**Verified:** full suite **16 tests green** (Python 3.12). **Smoke run on HF Jobs** (l4x1, 200 steps, 6 eval eps, seed 0) completed end-to-end: parent 0% / child 0% → tie → **FAIL as expected** (both undertrained; proves the pipeline train→eval→upload→download→score works).
+
+**Live findings (LeRobot 0.6.2 on HF Jobs — all fixed in the runbook/script):**
+- lerobot 0.6.2 needs **Python 3.12** (0.4.4 on PyPI lacks `--job.target`).
+- `hf jobs run … bash -lc` → the `-l` collides with hf's `--label`; use **`bash -c`**.
+- diffusion policy has **no `scheduler_decay_steps`** flag → omit it.
+- train locally-only → **`--policy.push_to_hub=false`** (else it demands a repo_id).
+- training image lacks the sim env → **`uv pip install --python /lerobot/.venv/bin/python gym-pusht`** and verify import before training.
+- eval async workers don't re-import gym_pusht → **`--eval.use_async_envs=false`**.
+- eval schema is **`per_task[].metrics.successes`** (not `per_episode`) — parser handles both.
+
+**Real run 1 (2026-09-26, HF Jobs l4x1, 10k steps, 20 vs 200 demos, 50 eval seeds, seed 0):**
+parent **0%** (0/50) · child **2%** (1/50) · win-rate 51% [37.6%, 64.3%] · W/L/T 1/0/49 → **FAIL**.
+*Finding:* not a loop failure — **both policies undertrained**, so no headroom (the mirror of the M0 doc's
+"parent too strong" trap: here the child is too weak). Diffusion Policy on PushT needs far more than 10k
+steps (canonical `diffusion_pusht` ≈ 200k); 10k = ~3 epochs for the child → it never became competent, so
+its 200-demo advantage can't show. Against a 0% parent the child only needs ~30–40% to clear the gate.
+
+**Real run 2 (2026-09-27, HF Jobs l4x1, 50k steps, 20 vs 200 demos, 50 eval seeds, seed 0 → `anksri/m0-pusht-s0`):**
+parent **0%** (0/50) · child **18%** (9/50) · win-rate 59% [45.2%, 71.5%] · **W/L/T 9/0/41** → **FAIL (barely)**.
+*Finding:* directionally strong — child fixed **9** parent failures, **0** regressions; clear trend 2%→18%
+as steps went 10k→50k. Not yet a statistical PASS because the CI lower bound (45.2%) is just under 50%:
+**41/50 scenarios are still both-fail ties** (child only 18% competent), which drags the win-rate toward
+0.5. On *decided* scenarios the child is 9–0. Diffusion/PushT converges ~200k steps; 50k isn't enough yet.
+
+**Next:** push the child further (≈150k steps; parent is data-starved and pins at 0% at any step count, so
+an asymmetric parent-short/child-long run saves cost) → target child ≥~40% so ties flip to wins and CI-low
+clears 50%. Then reproduce at seed 1, record PASS/FAIL, begin M1.
+
+---
+
 <!-- TEMPLATE for each future stage — copy, fill, keep the history:
 
 ## <Milestone/Stage> — <name> ✅ DONE (YYYY-MM-DD)

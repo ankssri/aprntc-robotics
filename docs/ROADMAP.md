@@ -22,7 +22,7 @@ child → eval child vs parent in sim → pick the winner manually.
 
 ### M1 — MVP closed loop in sim (+ the safety gate, + minimal UI/API)
 The core product loop, end to end, in simulation.
-- `episode/` schema+store (ADR 0009) · `tap/` async fail-open + intervention detector · `sim/` SimEnv +
+- `episode/` schema+store (ADR 0009) · `tap/` async fail-open + intervention detector **+ ingestion paths: SDK/REST stream + bulk import (LeRobotDataset/MCAP/ROS 2 rosbag)** · `sim/` SimEnv +
   scripted-oracle intervention (TEST_PLAN L3) · `label/` fusion (interventions anchor) · `distill/`
   candidate via LeRobot · `gate/` **staged sim tier + zero-tolerance safety gate + Wilson-CI win-rate**
   · `lineage/` promote/rollback · minimal `web/` (Gate + Promote/Rollback) + core API.
@@ -51,6 +51,14 @@ The core product loop, end to end, in simulation.
 - **Passes when:** an external user can `pip install` + run the demo loop on their own LeRobot policy;
   an N-worker fleet aggregates experience. (TEST_PLAN L4)
 - **Mostly no robot** (SO-101 demo optional for credibility).
+
+## Framework-agnostic track (PROPOSED, folds into M1–M3)
+The champion may be built in any stack (π0 / Isaac / LeRobot / proprietary). aprntc must not force a
+child into a weaker framework (that would fake a "worse" verdict). Design: a pluggable
+`TrainingBackend` seam (default = fine-tune parent in its own stack; **no-downgrade**, invariant 8b),
+framework-neutral eval via ONNX/served endpoint, built-in templates (LeRobot/π0/Isaac) + a Web UI
+"Connect your policy" picker so onboarding needs no integration code. Full design + phased plan:
+**docs/FRAMEWORK_AGNOSTIC.md** (visual: docs/solution-design.html §H–J).
 
 ## Rough timeline (indicative)
 - Solo/prototype: ~4–5 months to M4 (aggressive).
