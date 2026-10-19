@@ -116,7 +116,9 @@ GPUs (step 3 below).
 .venv/bin/python -m pytest -m "not hw and not live"
 ```
 
-All tests should pass. They need no robot, no GPU and no internet connection.
+All tests should pass. They need no robot, no GPU and no internet connection. (The
+`-m "not hw and not live"` part skips tests that would need a physical robot or online accounts;
+see [Contributing](#contributing-changing-the-code) for details.)
 
 ### 2. Try it without a GPU
 
@@ -225,16 +227,53 @@ docs/                               design documents, plans, and the build log
 | See how other training tools will plug in | [`docs/FRAMEWORK_AGNOSTIC.md`](docs/FRAMEWORK_AGNOSTIC.md) |
 | Read why key decisions were made | [`docs/decisions/`](docs/decisions/) |
 
-## Contributing
+## Contributing (changing the code)
 
-All tests must pass before a change is merged:
+If you want to change the code, two things apply.
+
+### 1. Run the tests before you submit a change
+
+The project includes automated tests: small programs that check the code still gives the right
+answers. Run them from the project folder with:
 
 ```bash
 .venv/bin/python -m pytest -m "not hw and not live"
 ```
 
-[`CLAUDE.md`](CLAUDE.md) lists the project's ground rules — for example, the safety checks can never
-be skipped, and a candidate model under test is never allowed to control a real robot.
+Every test must pass before a change is accepted into the project.
+
+**What `-m "not hw and not live"` means.** Some tests need things a normal laptop doesn't have, so
+each test can carry a tag saying what it needs. The part in quotes tells the test tool which ones to
+skip:
+
+| Tag | The test needs | Run by the command above? |
+|---|---|---|
+| *(no tag)* | nothing but your computer | Yes |
+| `sim` | the robot simulator software (installed with the project) | Yes |
+| `hw` | a physical robot ("hardware") | No, skipped |
+| `live` | real online accounts or paid services | No, skipped |
+
+So the command means *"run every test except the ones that need a real robot or real online
+accounts."* That way anyone can run the full check on an ordinary laptop. The same command runs
+automatically on GitHub for every proposed change. (Today, all the tests fall in the first group.)
+
+### 2. Keep the safety rules intact
+
+A few rules protect the people and robots this software will eventually control. A change must
+never weaken them:
+
+- **Safety checks can't be skipped.** A candidate model that does worse on the safety tests is
+  rejected, however well it scores otherwise.
+- **A candidate on trial can't move the robot.** While a candidate is being trialled alongside the
+  real robot ("shadow mode"), it only calculates what it *would* do; it has no way to send commands.
+  It controls the robot only after it passes every check and a person approves it.
+- **Test scenarios are never used for training.** Otherwise a model could be "taught the test" and
+  look better than it is.
+- **Personal data is removed on arrival.** For example, faces in camera images are blurred when the
+  data is recorded.
+
+The complete list is in [`CLAUDE.md`](CLAUDE.md) (the project's rules file, also read by AI coding
+assistants).
 
 ## License and safety
 
