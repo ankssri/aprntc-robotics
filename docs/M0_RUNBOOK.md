@@ -125,3 +125,47 @@ child > parent with **CI-low > 50%** on **≥2 seeds**.
 ## Cheaper/faster variant
 Swap `--policy.type=diffusion` → `--policy.type=act` in BOTH train lines (ACT is lighter, ~half the
 time). Keep everything else identical. The M0 premise (child beats parent) is policy-agnostic.
+
+---
+
+## Long runs: split into stages (use this for 100k+ steps)
+
+**Why.** A single job runs everything one after another on one GPU (about 6.4 training steps per second
+on `l4x1`) and only uploads results at the very end. Two models at 150,000 steps plus testing need about
+13½ hours, longer than the job's time limit. On 2026-10-20 a 150k run was stopped after 12 hours at 83% of
+the candidate's training, and everything was lost because nothing had been saved outside the job.
+
+**How.** [`scripts/m0_stage.sh`](../scripts/m0_stage.sh) splits the work into separate jobs:
+
+| Stage | What it does |
+|---|---|
+| `STAGE=train` | Trains one model and uploads a copy to your Hugging Face account every `SAVE_FREQ` steps (LeRobot's `--save_checkpoint_to_hub`). If the job stops, run it again with `RESUME=1` to continue from the last copy. |
+| `STAGE=eval` | Downloads the current model and every saved copy of the candidate, tests each on the same scenarios, and uploads the results (`parent_eval/` + `child_eval/` for the final comparison, `curve/<step>/` for each saved copy). |
+
+The current model only needs ~20k steps: it scored 0/50 at both 10k and 50k, because 20 demonstrations
+limit it, not training time. Train both models in parallel (`--detach`), then run the eval stage.
+
+One-time helper in your terminal (from the project folder, with `HF_TOKEN` exported):
+
+```bash
+m0job() { .venv/bin/hf jobs run --flavor l4x1 --secrets HF_TOKEN "$@" huggingface/lerobot-gpu:latest bash -c "$(cat scripts/m0_stage.sh)"; }
+```
+
+Then, for example:
+
+```bash
+m0job --detach --timeout 2h  -e STAGE=train -e DEMOS=20  -e STEPS=20000  -e SAVE_FREQ=20000 -e MODEL_REPO=<you>/aprntc-m0-parent
+m0job --detach --timeout 10h -e STAGE=train -e DEMOS=200 -e STEPS=150000 -e SAVE_FREQ=50000 -e MODEL_REPO=<you>/aprntc-m0-child
+m0job --detach --timeout 10h -e STAGE=train -e RESUME=1 -e MODEL_REPO=<you>/aprntc-m0-child      # only if the child job stopped early
+m0job --timeout 2h -e STAGE=eval -e PARENT_REPO=<you>/aprntc-m0-parent -e CHILD_REPO=<you>/aprntc-m0-child -e EVAL=50 -e RESULTS_REPO=<you>/aprntc-m0-results
+```
+
+Check on detached jobs with `.venv/bin/hf jobs ps` and `.venv/bin/hf jobs logs <job_id>`. Score with
+`--score-from` on the downloaded results folder, or on `curve/<step>` for an earlier copy of the candidate.
+
+**Storage note.** Each saved copy is ~3 GB (model weights + training state used for resuming). The repos are
+created private. Delete test repos from your Hugging Face account when you no longer need them.
+
+**Network note.** If `hf` commands fail with `CERTIFICATE_VERIFY_FAILED` (common behind company proxies),
+point them at the Mac's trusted certificates for that terminal session:
+`security find-certificate -a -p /Library/Keychains/System.keychain /System/Library/Keychains/SystemRootCertificates.keychain > ~/macos-ca.pem && export SSL_CERT_FILE=~/macos-ca.pem REQUESTS_CA_BUNDLE=~/macos-ca.pem`.
