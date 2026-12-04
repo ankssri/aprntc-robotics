@@ -1,6 +1,8 @@
 # aprntc-robotics
 
 **A safety system for upgrading the AI that controls robots.**
+##  Watch
+https://github.com/user-attachments/assets/779a278d-fd7b-474c-b7c5-192088bb7dd5
 
 Robots are increasingly driven by trained AI models. Teams keep training new, hopefully better
 versions of those models — but swapping a new model onto a real robot is risky. A model that looks
@@ -18,8 +20,6 @@ that tool and handles the testing, the decision, and the rollout.
 > **Project status: early research stage.** The core decision logic and the first experiment are
 > built and working. The full product (web dashboard, API, connection to real robots) is designed but
 > not built yet. See [Where the project is today](#where-the-project-is-today).
-
-https://github.com/user-attachments/assets/779a278d-fd7b-474c-b7c5-192088bb7dd5
 ---
 
 ## How it works
