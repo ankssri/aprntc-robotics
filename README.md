@@ -19,6 +19,7 @@ that tool and handles the testing, the decision, and the rollout.
 > built and working. The full product (web dashboard, API, connection to real robots) is designed but
 > not built yet. See [Where the project is today](#where-the-project-is-today).
 
+https://github.com/user-attachments/assets/779a278d-fd7b-474c-b7c5-192088bb7dd5
 ---
 
 ## How it works
