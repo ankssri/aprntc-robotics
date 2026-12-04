@@ -74,10 +74,13 @@ against a candidate (trained on 200). Both are tested on the same 50 scenarios:
 |---|---|---|---|
 | 10,000 steps | 0 of 50 | 1 of 50 | Not proven — both models were undertrained |
 | 50,000 steps | 0 of 50 | 9 of 50 | Not proven, but close |
+| 150,000 steps | 2 of 50 | 20 of 50 | **Proven (PASS)** |
 
-In the second run the candidate fixed 9 of the scenarios the current model failed, and did worse on
-none. That points the right way, but it isn't yet strong enough to pass the statistical bar. The next
-step is a longer training run so the candidate gets good enough to show a clear result.
+In the 150,000-step run the candidate succeeded on 20 scenarios where the current model failed, and the
+current model beat the candidate on only 2. The statistics say, with 95% confidence, that the
+candidate wins between 54% and 79% of the time. That is above the 50% bar, so the candidate is genuinely
+better, not just lucky. The milestone needs the same result twice with different random starting
+conditions (called seeds), so the next step is to repeat the run with a second seed.
 
 **Designed, not yet built:** the web dashboard, the API, recording data from real robots, the full
 multi-stage safety checks, and support for plugging in any training tool. Details are in

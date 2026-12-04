@@ -28,7 +28,7 @@ premise before building the ops layer. (ROADMAP M0; TEST_PLAN L2.) No net-new fr
 
 ---
 
-## M0 — spike 🟡 IN PROGRESS (2026-09-26)
+## M0 — spike 🟡 IN PROGRESS (2026-09-26) — seed 0 PASS (2026-11-30), seed 1 pending
 **Done:**
 - `src/aprntc_robotics/gate/stats.py` — Wilson score interval + paired win-rate (the one M0 keeper). Stdlib-only, substrate-agnostic (ADR 0002).
 - `scripts/spike_child_vs_parent.py` — runs the whole honest loop (train parent + train child + eval both + gate) on ONE GPU; modes: default (real, needs GPU), `--print-commands` (rehearse, no spend), `--dry-run` (synthetic wiring check), `--score-from DIR` (score eval JSONs with the tested gate, no GPU).
@@ -60,9 +60,23 @@ as steps went 10k→50k. Not yet a statistical PASS because the CI lower bound (
 **41/50 scenarios are still both-fail ties** (child only 18% competent), which drags the win-rate toward
 0.5. On *decided* scenarios the child is 9–0. Diffusion/PushT converges ~200k steps; 50k isn't enough yet.
 
-**Next:** push the child further (≈150k steps; parent is data-starved and pins at 0% at any step count, so
-an asymmetric parent-short/child-long run saves cost) → target child ≥~40% so ties flip to wins and CI-low
-clears 50%. Then reproduce at seed 1, record PASS/FAIL, begin M1.
+**150k attempt 1 (2026-10-20, single job, 150k steps both models):** stopped by the job time limit after
+~12 h at ~83% of the child's training. Nothing survived — the single-job script uploads only at the end.
+*Fix:* staged jobs (`scripts/m0_stage.sh`, branch `feat/m0-staged-jobs`) that push checkpoints to the Hub
+and can resume. See `docs/M0_RUNBOOK.md` → "Long runs".
+
+**Real run 3 (2026-11-29 → 30, HF Jobs l4x1 job `6b0c1edc54072e8b7170574c`, 150k steps both models, 20 vs 200
+demos, 50 eval seeds, seed 0 → `anksri/m0-pusht-s0-150k`):** single job with a longer time limit; ~13 h total
+(~400 steps/min ≈ 6.4 steps/s per model, ~2 min eval each).
+parent **4%** (2/50) · child **40%** (20/50) · win-rate **68.0% [54.2%, 79.2%]** · **W/L/T 20/2/28** → **PASS** ✅.
+*Finding:* the child crossed the ~40% competence the run-2 analysis predicted, ties flipped to wins, and
+CI-low cleared 50% with margin. Trend over steps (child): 2% → 18% → 40% at 10k → 50k → 150k. The parent is
+no longer pinned at 0% (4% at 150k), but stays data-starved — ~20k steps is still enough for it in
+staged runs, since 0/50 → 2/50 barely moves the gate.
+
+**Next:** reproduce at **seed 1** (M0 bar = PASS on ≥2 seeds) using the staged jobs: parent 20k steps and
+child 150k steps in parallel (~7 h wall clock), then the eval stage. Record the result here; if it passes,
+M0 is ✅ and M1 begins.
 
 ---
 
